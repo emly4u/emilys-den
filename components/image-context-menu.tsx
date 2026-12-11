@@ -7,12 +7,12 @@ import { useEffect, useState } from "react"
 export function ImageContextMenu({
   imageName,
   downloadUrl,
-  imageId,
+  imageUrl,
   children,
 }: {
   imageName: string
   downloadUrl: string
-  imageId: number
+  imageUrl: string
   children: ReactNode
 }) {
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null)
@@ -28,7 +28,7 @@ export function ImageContextMenu({
   // The async clipboard API only reliably accepts image/png, so re-encode via canvas.
   async function copyImage() {
     try {
-      const response = await fetch(`/api/image/${imageId}`)
+      const response = await fetch(imageUrl)
       if (!response.ok) throw new Error(`Image request failed: ${response.status}`)
       const bitmap = await createImageBitmap(await response.blob())
       const canvas = document.createElement("canvas")

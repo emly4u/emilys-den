@@ -58,7 +58,8 @@ test("homepage emits actual image elements and detail links without JavaScript, 
     } },
   })
   const html = renderToStaticMarkup(await home.default({ searchParams: Promise.resolve({}) }))
-  assert.match(html, /<img[^>]+alt="Emily portrait.png"[^>]+src="\/api\/image\/49"/)
+  assert.match(html, /<img[^>]+alt="Emily portrait.png"[^>]+src="https:\/\/lh3\.googleusercontent\.com\/d\/public-drive-file=w640"/)
+  assert.doesNotMatch(html, /\/api\/image\//)
   assert.match(html, /href="\/image\/49"/)
   assert.match(html, /<a(?=[^>]*href="\/\?page=2")(?=[^>]*rel="next")[^>]*>/)
   assert.doesNotMatch(html, /placeholder\.svg|drive\.google\.com\/thumbnail/)
@@ -80,42 +81,11 @@ test("deep gallery pages render their own batch, navigation and canonical URL", 
   assert.equal((await home.generateMetadata(props)).alternates.canonical, "/?sort=popular&page=2")
 })
 
-test("sitemap advertises the same first-party image URL as the feed", async () => {
+test("sitemap advertises the Google-hosted image for each detail page", async () => {
   const { default: sitemap } = loadSource("app/sitemap.ts", {
     "@/lib/queries": { getSitemapImages: async () => [fixture] },
   })
   const entries = await sitemap()
-  assert.deepEqual(entries[1].images, ["https://emly4u.vercel.app/api/image/49"])
+  assert.deepEqual(entries[1].images, ["https://lh3.googleusercontent.com/d/public-drive-file=w1600"])
   assert.equal(entries[1].url, "https://emly4u.vercel.app/image/49")
-})
-
-test("image endpoint recovers from a network failure and serves cacheable image bytes", async (t) => {
-  const { GET } = loadSource("app/api/image/[id]/route.ts", { "@/lib/queries": { getImage: async () => fixture } })
-  const sources = []
-  t.mock.method(globalThis, "fetch", async (url) => {
-    sources.push(url)
-    if (sources.length === 1) throw new Error("upstream timeout")
-    return new Response(new Uint8Array([137, 80, 78, 71]), { headers: { "Content-Type": "image/png" } })
-  })
-  const response = await GET(new Request("https://example.com/api/image/49"), { params: Promise.resolve({ id: "49" }) })
-  assert.equal(response.status, 200)
-  assert.equal(response.headers.get("Content-Type"), "image/png")
-  assert.match(response.headers.get("Cache-Control"), /s-maxage=86400/)
-  assert.equal(sources.length, 2)
-  assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], [137, 80, 78, 71])
-})
-
-test("image endpoint never returns a Drive sign-in page as an image", async (t) => {
-  const { GET } = loadSource("app/api/image/[id]/route.ts", { "@/lib/queries": { getImage: async () => fixture } })
-  t.mock.method(globalThis, "fetch", async () => new Response("Sign in", { headers: { "Content-Type": "text/html" } }))
-  const response = await GET(new Request("https://example.com/api/image/49"), { params: Promise.resolve({ id: "49" }) })
-  assert.equal(response.status, 502)
-  assert.equal(response.headers.get("Cache-Control"), null)
-})
-
-test("image endpoint rejects invalid IDs before querying the database", async () => {
-  const { GET } = loadSource("app/api/image/[id]/route.ts", { "@/lib/queries": { getImage: async () => { throw new Error("Must not query") } } })
-  for (const id of ["0", "-1", "NaN", "1.5", "9007199254740992"]) {
-    assert.equal((await GET(new Request("https://example.com"), { params: Promise.resolve({ id }) })).status, 404)
-  }
 })

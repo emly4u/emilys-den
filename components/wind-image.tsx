@@ -60,7 +60,7 @@ function useProgramWithQuad(gl: WebGLRenderingContext, program: WebGLProgram) {
  * background never move. Hidden when motion is off, WebGL is unavailable, or
  * segmentation fails, in which case the underlying <img> shows through untouched.
  */
-export function WindCanvas({ imageId }: { imageId: number }) {
+export function WindCanvas({ src }: { src: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -145,14 +145,15 @@ export function WindCanvas({ imageId }: { imageId: number }) {
       sync()
     }
 
-    // Same-origin bytes, so the canvas is never tainted and WebGL can sample them.
+    // A CORS-approved load, so the canvas is never tainted and WebGL can sample it.
     const image = new Image()
+    image.crossOrigin = "anonymous"
     image.onload = () => {
       setup(image).catch(() => {
         // Without a reliable hair/clothes mask, leave the image still.
       })
     }
-    image.src = `/api/image/${imageId}`
+    image.src = src
 
     window.addEventListener(motionEventName, sync)
     document.addEventListener("visibilitychange", sync)
@@ -165,7 +166,7 @@ export function WindCanvas({ imageId }: { imageId: number }) {
       reducedMotion.removeEventListener("change", sync)
       gl.getExtension("WEBGL_lose_context")?.loseContext()
     }
-  }, [imageId])
+  }, [src])
 
   return <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none invisible absolute inset-0 size-full object-contain" />
 }

@@ -9,10 +9,15 @@ export type ImageSort = "new" | "popular" | "random"
 
 export const IMAGES_PAGE_SIZE = 48
 
-// Use the same public image URL in HTML, metadata, and the image sitemap.
-// The route serves image bytes, including for records without a thumbnail URL.
-export function getPublicImageUrl(id: number): string {
-  return `/api/image/${id}`
+// Rendition widths requested from Google: cards in the feed, and the
+// full-size view used by detail pages, gallery mode, metadata and the sitemap.
+export const GRID_IMAGE_WIDTH = 640
+export const FULL_IMAGE_WIDTH = 1600
+
+// Image bytes are served by Google straight to the visitor (CORS-enabled and
+// crawlable), so they never count against this deployment's data transfer.
+export function getDriveImageUrl(driveFileId: string, width: number): string {
+  return `https://lh3.googleusercontent.com/d/${encodeURIComponent(driveFileId)}=w${width}`
 }
 
 export function getGalleryPage(page?: string): number {

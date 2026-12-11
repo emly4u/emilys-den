@@ -15,7 +15,7 @@ import { AdsterraBanner } from "@/components/adsterra-banner"
 import { buttonVariants } from "@/components/ui/button"
 import { incrementView } from "@/app/actions/gallery"
 import { getComments, getImage } from "@/lib/queries"
-import { getPublicImageUrl } from "@/lib/images"
+import { FULL_IMAGE_WIDTH, getDriveImageUrl } from "@/lib/images"
 
 export const dynamic = "force-dynamic"
 
@@ -54,7 +54,7 @@ export async function generateMetadata({
   const title = `${image.name} — Emily's Den`
   const description = `${image.name} · #emly4u #Emily Kate #just_emly4u · ${X_URL}`
   const url = `https://emly4u.vercel.app/image/${imageId}`
-  const previewImage = `https://emly4u.vercel.app${getPublicImageUrl(image.id)}`
+  const previewImage = getDriveImageUrl(image.driveFileId, FULL_IMAGE_WIDTH)
 
   return {
     title,
@@ -91,7 +91,7 @@ export default async function ImagePage({ params }: { params: Promise<{ id: stri
   const image = await getImage(imageId)
   if (!image) notFound()
 
-  const thumbnailUrl = getPublicImageUrl(image.id)
+  const imageUrl = getDriveImageUrl(image.driveFileId, FULL_IMAGE_WIDTH)
 
   // Count this open as a view, after the response is sent so it never blocks render.
   after(async () => {
@@ -123,7 +123,7 @@ export default async function ImagePage({ params }: { params: Promise<{ id: stri
             <div className="flex flex-col gap-4">
               <ImageContextMenu
                 imageName={image.name}
-                imageId={imageId}
+                imageUrl={imageUrl}
                 downloadUrl={`https://drive.google.com/uc?export=download&id=${image.driveFileId}`}
               >
                 <a
@@ -136,14 +136,15 @@ export default async function ImagePage({ params }: { params: Promise<{ id: stri
                   <MotionImage>
                     <div className="relative">
                       <img
-                        src={thumbnailUrl}
+                        src={imageUrl}
                         alt={image.name}
+                        referrerPolicy="no-referrer"
                         loading="eager"
                         decoding="async"
                         fetchPriority="high"
                         className="max-h-[70vh] w-full object-contain transition-opacity group-hover:opacity-90"
                       />
-                      <WindCanvas imageId={imageId} />
+                      <WindCanvas src={imageUrl} />
                     </div>
                   </MotionImage>
                 </a>
@@ -154,7 +155,7 @@ export default async function ImagePage({ params }: { params: Promise<{ id: stri
                   <ImageMotionButton />
                   <ImageActions
                     imageName={image.name}
-                    imageUrl={thumbnailUrl}
+                    imageUrl={imageUrl}
                     driveUrl={`https://drive.google.com/file/d/${image.driveFileId}/view`}
                     downloadUrl={`https://drive.google.com/uc?export=download&id=${image.driveFileId}`}
                   />

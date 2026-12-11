@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { getSitemapImages } from '@/lib/queries'
-import { getPublicImageUrl } from '@/lib/images'
+import { FULL_IMAGE_WIDTH, getDriveImageUrl } from '@/lib/images'
 
 const baseUrl = 'https://emly4u.vercel.app'
 
@@ -27,7 +27,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         lastModified: image.createdAt,
         changeFrequency: 'weekly',
         priority: 0.7,
-        images: [`${baseUrl}${getPublicImageUrl(image.id)}`],
+        images: [getDriveImageUrl(image.driveFileId, FULL_IMAGE_WIDTH)],
       })
     }
   } catch (error) {

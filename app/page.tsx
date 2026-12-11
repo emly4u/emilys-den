@@ -9,7 +9,7 @@ import { SortToggle } from "@/components/sort-toggle"
 import { AdsterraBanner } from "@/components/adsterra-banner"
 import { AdsterraNative } from "@/components/adsterra-native"
 import { getImages, type ImageSort } from "@/lib/queries"
-import { getGalleryHref, getGalleryPage, getPublicImageUrl, IMAGES_PAGE_SIZE } from "@/lib/images"
+import { getDriveImageUrl, getGalleryHref, getGalleryPage, GRID_IMAGE_WIDTH, IMAGES_PAGE_SIZE } from "@/lib/images"
 import { maybeSync } from "@/lib/sync"
 
 export const dynamic = "force-dynamic"
@@ -57,7 +57,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             {heroImage ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={getPublicImageUrl(heroImage.id)}
+                src={getDriveImageUrl(heroImage.driveFileId, GRID_IMAGE_WIDTH)}
                 alt=""
                 aria-hidden="true"
                 referrerPolicy="no-referrer"
