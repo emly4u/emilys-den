@@ -75,17 +75,6 @@ export async function voteComment(commentId: number, imageId: number, direction:
 }
 
 export async function triggerSync(): Promise<import("@/lib/sync").SyncResult & { error?: string }> {
-if (!process.env.GCP_API_KEY) {
-    return {
-      scanned: 0,
-      imported: 0,
-      skipped: 0,
-      importedNames: [],
-      errors: [] as string[],
-      error: "GCP_API_KEY is not set. Add it in Project Settings → Vars, then try again.",
-    }
-  }
-
   try {
     const { syncDriveImages } = await import("@/lib/sync")
     return await syncDriveImages()
