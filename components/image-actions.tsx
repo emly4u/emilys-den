@@ -1,10 +1,12 @@
 "use client"
 
 import { useState } from "react"
-import { Check, Copy, Download, ExternalLink, MessageCircle, Share2 } from "lucide-react"
+import { Check, Copy, ExternalLink, MessageCircle, Share2 } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
+import { DownloadLink, type DownloadableImage } from "@/components/download-link"
+import { fetchImageAsPng } from "@/lib/image-png"
 
-export function ImageActions({ imageName, driveUrl, downloadUrl, imageUrl }: { imageName: string; driveUrl: string; downloadUrl: string; imageUrl: string }) {
+export function ImageActions({ image, imageName, driveUrl, imageUrl }: { image: DownloadableImage; imageName: string; driveUrl: string; imageUrl: string }) {
   const [copied, setCopied] = useState(false)
   const [imageLinkCopied, setImageLinkCopied] = useState(false)
   const [chatStatus, setChatStatus] = useState<string | null>(null)
@@ -31,16 +33,13 @@ export function ImageActions({ imageName, driveUrl, downloadUrl, imageUrl }: { i
     setChatStatus(null)
 
     try {
-      const response = await fetch(imageUrl, { cache: "force-cache" })
-      if (!response.ok) throw new Error(`Image request failed: ${response.status}`)
-      const blob = await response.blob()
-      const type = blob.type.startsWith("image/") ? blob.type : "image/jpeg"
+      const png = await fetchImageAsPng(imageUrl)
 
       if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
         await navigator.clipboard.write([
           new ClipboardItem({
             "text/plain": new Blob([prompt], { type: "text/plain" }),
-            [type]: blob,
+            "image/png": png,
           }),
         ])
         window.open(`https://chatgpt.com/?q=${encodeURIComponent(prompt)}`, "_blank", "noopener,noreferrer")
@@ -62,7 +61,7 @@ export function ImageActions({ imageName, driveUrl, downloadUrl, imageUrl }: { i
         {imageLinkCopied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
         {imageLinkCopied ? "Link copied" : "Copy image link"}
       </button>
-      <a href={downloadUrl} download={`${imageName}.jpg`} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", className: "gap-2" })}><Download className="size-4" aria-hidden="true" /> Download</a>
+      <DownloadLink image={image} className={buttonVariants({ variant: "outline", className: "gap-2" })} />
       <button type="button" onClick={shareImage} className={buttonVariants({ variant: "outline", className: "gap-2" })}>
         {copied ? <Check className="size-4" aria-hidden="true" /> : <Share2 className="size-4" aria-hidden="true" />}
         {copied ? "Link copied" : "Share"}

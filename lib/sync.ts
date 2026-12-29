@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache"
 import { inArray, sql } from "drizzle-orm"
 import { db } from "./db"
 import { images } from "./db/schema"
@@ -130,12 +131,18 @@ export async function syncDriveImages(): Promise<SyncResult> {
       // file stays in Drive and is opened via driveFileId from the UI.
       const thumbnailUrl = `https://drive.google.com/thumbnail?id=${encodeURIComponent(file.id)}&sz=w1600`
 
-      await db.insert(images).values({
-        driveFileId: file.id,
-        name: file.name,
-        blobUrl: thumbnailUrl,
-        contentType: file.mimeType,
-      })
+      const [{ id }] = await db
+        .insert(images)
+        .values({
+          driveFileId: file.id,
+          name: file.name,
+          blobUrl: thumbnailUrl,
+          contentType: file.mimeType,
+        })
+        .returning({ id: images.id })
+
+      // Clear a "not found" page cached before this image existed.
+      revalidatePath(`/image/${id}`)
 
       result.imported += 1
       result.importedNames.push(file.name)
@@ -143,6 +150,11 @@ export async function syncDriveImages(): Promise<SyncResult> {
       const message = err instanceof Error ? err.message : String(err)
       result.errors.push(`${file.name}: ${message}`)
     }
+  }
+
+  if (result.imported > 0) {
+    revalidatePath("/gallery/[sort]/[page]", "page")
+    revalidatePath("/sitemap.xml")
   }
 
   return result

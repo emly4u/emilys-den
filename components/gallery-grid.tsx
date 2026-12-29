@@ -3,19 +3,14 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { ArrowLeft, ArrowRight, Check, Eye, Heart, Images, Loader2, MessageCircle, ThumbsDown, X } from "lucide-react"
+import { Check, Download, Eye, Images, Loader2, Maximize2, MessageCircle } from "lucide-react"
 import { MotionImage } from "@/components/animation-toggle"
-import { loadMoreImages, reactToImage } from "@/app/actions/gallery"
-import { FULL_IMAGE_WIDTH, getDriveImageUrl, GRID_IMAGE_WIDTH, type ImageSort, type ImageWithCount } from "@/lib/images"
+import { GalleryMode } from "@/components/gallery-mode"
+import { ReactionButton } from "@/components/reaction-button"
+import { loadMoreImages } from "@/app/actions/gallery"
+import { reactToImage, type ReactionDirection } from "@/lib/reactions"
+import { getDriveImageUrl, getImageTitle, GRID_IMAGE_WIDTH, type ImageSort, type ImageWithCount } from "@/lib/images"
 import { buttonVariants } from "@/components/ui/button"
-
-function ReactionButton({ direction, count, active, pending, onClick }: { direction: "like" | "dislike"; count: number; active: boolean; pending: boolean; onClick: () => void }) {
-  const isLike = direction === "like"
-  return <button type="button" aria-label={`${isLike ? "Like" : "Dislike"} image (${count})`} aria-pressed={active} disabled={pending} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onClick() }} className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border px-3 text-sm font-semibold shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait disabled:opacity-60 ${active ? "border-primary bg-primary text-primary-foreground" : "border-border/80 bg-background/85 text-foreground backdrop-blur-md hover:border-primary/70 hover:bg-primary/15"}`}>
-    {isLike ? <Heart className={active ? "fill-current" : ""} aria-hidden="true" /> : <ThumbsDown aria-hidden="true" />}
-    <span>{count}</span>
-  </button>
-}
 
 function tiltCard(event: ReactPointerEvent<HTMLElement>) {
   const card = event.currentTarget
@@ -35,10 +30,10 @@ export function GalleryGrid({ initialImages, initialHasMore, preloadUrls = EMPTY
   const [images, setImages] = useState(initialImages)
   const [hasMore, setHasMore] = useState(initialHasMore)
   const [loading, setLoading] = useState(false)
-  const [galleryOpen, setGalleryOpen] = useState(false)
-  const [activeIndex, setActiveIndex] = useState(0)
+  // Index gallery mode opened at, or null while it is closed.
+  const [galleryStart, setGalleryStart] = useState<number | null>(null)
   const [pendingReaction, setPendingReaction] = useState<number | null>(null)
-  const [reactionState, setReactionState] = useState<Record<number, "like" | "dislike">>({})
+  const [reactionState, setReactionState] = useState<Record<number, ReactionDirection | null>>({})
   const [cachedCount, setCachedCount] = useState(0)
   const sentinelRef = useRef<HTMLDivElement>(null)
   const loadingRef = useRef(false)
@@ -75,34 +70,38 @@ export function GalleryGrid({ initialImages, initialHasMore, preloadUrls = EMPTY
     return () => { cancelled = true }
   }, [preloadUrls])
 
-  async function react(imageId: number, direction: "like" | "dislike") {
+  async function react(imageId: number, direction: ReactionDirection) {
     if (pendingReaction === imageId) return
     const previous = images.find((image) => image.id === imageId)
     if (!previous) return
+    const previousActive = reactionState[imageId] ?? null
+    const apply = (active: ReactionDirection | null, likeCount: number, dislikeCount: number) => {
+      setReactionState((current) => ({ ...current, [imageId]: active }))
+      setImages((current) => current.map((image) => image.id === imageId ? { ...image, likeCount, dislikeCount } : image))
+    }
+    const active = previousActive === direction ? null : direction
+    const change = (name: ReactionDirection) => Number(active === name) - Number(previousActive === name)
     setPendingReaction(imageId)
-    setReactionState((current) => ({ ...current, [imageId]: direction }))
-    setImages((current) => current.map((image) => image.id === imageId ? { ...image, likeCount: image.likeCount + (direction === "like" ? 1 : 0), dislikeCount: image.dislikeCount + (direction === "dislike" ? 1 : 0) } : image))
+    apply(active, previous.likeCount + change("like"), previous.dislikeCount + change("dislike"))
     try {
       const result = await reactToImage(imageId, direction)
-      setImages((current) => current.map((image) => image.id === imageId ? { ...image, likeCount: result.like, dislikeCount: result.dislike } : image))
+      apply(result.active, result.like, result.dislike)
     } catch {
-      setImages((current) => current.map((image) => image.id === imageId ? previous : image))
+      apply(previousActive, previous.likeCount, previous.dislikeCount)
     } finally { setPendingReaction(null) }
   }
 
-  const active = images[activeIndex]
-  function move(delta: number) { setActiveIndex((index) => (index + delta + images.length) % images.length) }
-
   return <>
     {cachedCount > 0 && <div className="fixed bottom-6 right-6 z-40 flex max-w-[calc(100vw-3rem)] items-center gap-4 rounded-3xl border border-primary/40 bg-card/85 p-3 pr-5 text-sm text-foreground/80 opacity-45 shadow-2xl shadow-background/50 backdrop-blur-xl transition-all duration-300 hover:border-primary/70 hover:bg-card/95 hover:opacity-100 hover:shadow-primary/15"><span className="relative flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-primary/20 shadow-lg"><img src="/img/background.gif" alt="" aria-hidden="true" className="size-full object-cover" /></span><span><strong className="block text-foreground">Preloading the den</strong><span><span key={cachedCount} className="cache-counter">{cachedCount}</span> of {preloadUrls.length} images stored in cache</span></span><Check className="ml-auto shrink-0 text-primary" aria-hidden="true" /></div>}
-    <div className="mb-6 flex justify-end"><button type="button" onClick={() => { setActiveIndex(0); setGalleryOpen(true) }} className={buttonVariants({ variant: "outline", className: "gap-2 border-border/80 bg-card/80 px-4 py-2.5 shadow-sm hover:border-primary/70 hover:bg-primary/10" })}><Images aria-hidden="true" /> Gallery mode</button></div>
+    <div className="mb-6 flex justify-end"><button type="button" onClick={() => setGalleryStart(0)} className={buttonVariants({ variant: "outline", className: "gap-2 border-border/80 bg-card/80 px-4 py-2.5 shadow-sm hover:border-primary/70 hover:bg-primary/10" })}><Images aria-hidden="true" /> Gallery mode</button></div>
     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {images.map((image, index) => <article key={image.id} data-gallery-card onPointerMove={tiltCard} onPointerLeave={resetCardTilt} className="group relative overflow-hidden rounded-2xl border border-border/70 bg-card shadow-md transition-[transform,box-shadow,border-color] duration-200 ease-out [transform-style:preserve-3d] will-change-transform hover:z-10 hover:border-primary/80 hover:shadow-2xl hover:shadow-primary/25">
-        <Link href={`/image/${image.id}`} prefetch={false} className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"><MotionImage><Image src={getDriveImageUrl(image.driveFileId, GRID_IMAGE_WIDTH)} alt={image.name} width={900} height={1100} referrerPolicy="no-referrer" sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" priority={index < 4} fetchPriority={index < 4 ? "high" : "auto"} unoptimized className="h-auto max-h-[76vh] min-h-80 w-full object-cover" /></MotionImage></Link>
-        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-background via-background/80 to-transparent p-4 pt-16"><Link href={`/image/${image.id}`} prefetch={false} className="min-w-0"><span className="line-clamp-2 text-sm font-semibold leading-5 text-foreground">{image.name}</span><span className="mt-1 flex items-center gap-2 text-xs text-muted-foreground"><Eye aria-hidden="true" />{image.views}<MessageCircle aria-hidden="true" />{image.commentCount}</span></Link><div className="flex shrink-0 gap-2"><ReactionButton direction="like" count={image.likeCount} active={reactionState[image.id] === "like"} pending={pendingReaction === image.id} onClick={() => react(image.id, "like")} /><ReactionButton direction="dislike" count={image.dislikeCount} active={reactionState[image.id] === "dislike"} pending={pendingReaction === image.id} onClick={() => react(image.id, "dislike")} /></div></div>
+        <Link href={`/image/${image.id}`} prefetch={false} className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"><MotionImage><Image src={getDriveImageUrl(image.driveFileId, GRID_IMAGE_WIDTH)} alt={getImageTitle(image)} width={900} height={1100} referrerPolicy="no-referrer" sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" priority={index < 4} fetchPriority={index < 4 ? "high" : "auto"} unoptimized className="h-auto max-h-[76vh] min-h-80 w-full object-cover" /></MotionImage></Link>
+        <button type="button" aria-label={`View ${getImageTitle(image)} in gallery mode`} onClick={() => setGalleryStart(index)} className="absolute right-3 top-3 inline-flex size-11 items-center justify-center rounded-full border border-border/80 bg-background/85 text-foreground shadow-sm backdrop-blur-md hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Maximize2 className="size-5" aria-hidden="true" /></button>
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-background via-background/80 to-transparent p-4 pt-16"><Link href={`/image/${image.id}`} prefetch={false} className="min-w-0"><span className="line-clamp-2 text-sm font-semibold leading-5 text-foreground">{getImageTitle(image)}</span><span className="mt-1 flex items-center gap-2 text-xs text-muted-foreground"><Eye aria-hidden="true" />{image.views}<MessageCircle aria-hidden="true" />{image.commentCount}<Download aria-hidden="true" /><span aria-label={`${image.downloads} downloads`}>{image.downloads}</span></span></Link><div className="flex shrink-0 gap-2"><ReactionButton direction="like" count={image.likeCount} active={reactionState[image.id] === "like"} pending={pendingReaction === image.id} onClick={() => react(image.id, "like")} /><ReactionButton direction="dislike" count={image.dislikeCount} active={reactionState[image.id] === "dislike"} pending={pendingReaction === image.id} onClick={() => react(image.id, "dislike")} /></div></div>
       </article>)}
     </div>
     {hasMore && <div ref={sentinelRef} className="flex items-center justify-center py-12 text-muted-foreground" aria-live="polite">{loading && <span className="flex items-center gap-2 text-sm"><Loader2 className="animate-spin" aria-hidden="true" />Loading more images</span>}</div>}
-    {galleryOpen && active && <div role="dialog" aria-modal="true" aria-label="Gallery mode" className="fixed inset-0 z-50 flex items-center justify-center bg-background/95 p-4 backdrop-blur-md" onKeyDown={(event) => { if (event.key === "Escape") setGalleryOpen(false); if (event.key === "ArrowLeft") move(-1); if (event.key === "ArrowRight") move(1) }} tabIndex={-1} autoFocus><button type="button" aria-label="Close gallery" onClick={() => setGalleryOpen(false)} className="absolute right-5 top-5 rounded-full border border-border bg-card p-3 text-foreground shadow-lg hover:border-primary"><X aria-hidden="true" /></button><button type="button" aria-label="Previous image" onClick={() => move(-1)} className="absolute left-4 rounded-full border border-border bg-card p-4 text-foreground shadow-lg hover:border-primary"><ArrowLeft aria-hidden="true" /></button><div className="flex max-h-full max-w-6xl flex-col items-center gap-4"><div className="relative max-h-[80vh] overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"><Image src={getDriveImageUrl(active.driveFileId, FULL_IMAGE_WIDTH)} alt={active.name} width={1400} height={1400} referrerPolicy="no-referrer" unoptimized className="max-h-[80vh] w-auto object-contain" /></div><div className="flex flex-wrap items-center justify-center gap-3 text-center"><span className="max-w-[35vw] truncate font-medium">{active.name}</span><ReactionButton direction="like" count={active.likeCount} active={false} pending={pendingReaction === active.id} onClick={() => react(active.id, "like")} /><ReactionButton direction="dislike" count={active.dislikeCount} active={false} pending={pendingReaction === active.id} onClick={() => react(active.id, "dislike")} /><Link href={`/image/${active.id}`} prefetch={false} className="rounded-full border border-border px-4 py-2 text-sm underline-offset-4 hover:border-primary hover:underline">Open details</Link></div></div><button type="button" aria-label="Next image" onClick={() => move(1)} className="absolute right-4 rounded-full border border-border bg-card p-4 text-foreground shadow-lg hover:border-primary"><ArrowRight aria-hidden="true" /></button></div>}
+    {galleryStart !== null && <GalleryMode images={images} startIndex={galleryStart} hasMore={hasMore} loadMore={loadMore} activeReaction={(id) => reactionState[id] ?? null} pendingReaction={pendingReaction} onReact={react} onClose={() => setGalleryStart(null)} />}
   </>
 }

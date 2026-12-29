@@ -3,7 +3,7 @@
 import Image from "next/image"
 import { useState } from "react"
 import { ChevronLeft, ChevronRight, Heart, ThumbsDown, X } from "lucide-react"
-import { reactToImage } from "@/app/actions/gallery"
+import { reactToImage } from "@/lib/reactions"
 import type { ImageWithCount } from "@/lib/images"
 
 export function GalleryCarousel({ images, onClose }: { images: ImageWithCount[]; onClose: () => void }) {

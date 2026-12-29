@@ -1,9 +1,9 @@
 "use client"
 
-import { useRouter, useSearchParams } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { useTransition } from "react"
 import { Clock, Flame, Shuffle } from "lucide-react"
-import type { ImageSort } from "@/lib/images"
+import { getGalleryHref, type ImageSort } from "@/lib/images"
 
 const OPTIONS: { value: ImageSort; label: string; icon: typeof Clock }[] = [
   { value: "random", label: "Random", icon: Shuffle },
@@ -13,17 +13,12 @@ const OPTIONS: { value: ImageSort; label: string; icon: typeof Clock }[] = [
 
 export function SortToggle({ current }: { current: ImageSort }) {
   const router = useRouter()
-  const searchParams = useSearchParams()
   const [isPending, startTransition] = useTransition()
 
   function select(value: ImageSort) {
     if (value === current) return
-    const params = new URLSearchParams(searchParams.toString())
-    params.set("sort", value)
-    params.delete("page")
-    const query = params.toString()
     startTransition(() => {
-      router.push(query ? `/?${query}` : "/", { scroll: false })
+      router.push(getGalleryHref(1, value), { scroll: false })
     })
   }
 

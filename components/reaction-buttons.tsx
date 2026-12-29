@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react"
 import { ThumbsDown, ThumbsUp } from "lucide-react"
-import { reactToImage } from "@/app/actions/gallery"
+import { reactToImage } from "@/lib/reactions"
 import { buttonVariants } from "@/components/ui/button"
 
 export function ReactionButtons({ imageId }: { imageId: number }) {

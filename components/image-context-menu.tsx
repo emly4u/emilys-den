@@ -1,17 +1,19 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { Check, Copy, Download, Image as ImageIcon } from "lucide-react"
+import { Check, Copy, Image as ImageIcon } from "lucide-react"
 import { useEffect, useState } from "react"
+import { DownloadLink, type DownloadableImage } from "@/components/download-link"
+import { fetchImageAsPng } from "@/lib/image-png"
 
 export function ImageContextMenu({
+  image,
   imageName,
-  downloadUrl,
   imageUrl,
   children,
 }: {
+  image: DownloadableImage
   imageName: string
-  downloadUrl: string
   imageUrl: string
   children: ReactNode
 }) {
@@ -25,19 +27,9 @@ export function ImageContextMenu({
     window.setTimeout(() => setCopied(false), 1600)
   }
 
-  // The async clipboard API only reliably accepts image/png, so re-encode via canvas.
   async function copyImage() {
     try {
-      const response = await fetch(imageUrl)
-      if (!response.ok) throw new Error(`Image request failed: ${response.status}`)
-      const bitmap = await createImageBitmap(await response.blob())
-      const canvas = document.createElement("canvas")
-      canvas.width = bitmap.width
-      canvas.height = bitmap.height
-      canvas.getContext("2d")?.drawImage(bitmap, 0, 0)
-      const png = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Encode failed"))), "image/png"),
-      )
+      const png = await fetchImageAsPng(imageUrl)
       await navigator.clipboard.write([new ClipboardItem({ "image/png": png })])
       setImageCopied("done")
     } catch {
@@ -92,16 +84,7 @@ export function ImageContextMenu({
             {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
             {copied ? "Link copied" : "Copy image link"}
           </button>
-          <a
-            href={downloadUrl}
-            download={`${imageName}.jpg`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent"
-          >
-            <Download className="size-4" aria-hidden="true" />
-            Download
-          </a>
+          <DownloadLink image={image} className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent" />
         </div>
       )}
     </div>

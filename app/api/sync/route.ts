@@ -1,18 +1,8 @@
 import { NextResponse } from "next/server"
-import { revalidatePath } from "next/cache"
 import { syncDriveImages } from "@/lib/sync"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
-
-async function runSync() {
-  const result = await syncDriveImages()
-  if (result.imported > 0) {
-    revalidatePath("/")
-    revalidatePath("/sitemap.xml")
-  }
-  return result
-}
 
 // Triggered by the Vercel cron every 30 minutes (GET).
 export async function GET(request: Request) {
@@ -26,7 +16,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const result = await runSync()
+    const result = await syncDriveImages()
     return NextResponse.json(result)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
@@ -37,7 +27,7 @@ export async function GET(request: Request) {
 // Manual trigger from the UI (POST).
 export async function POST() {
   try {
-    const result = await runSync()
+    const result = await syncDriveImages()
     return NextResponse.json(result)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)

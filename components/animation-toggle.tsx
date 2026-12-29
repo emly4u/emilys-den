@@ -7,15 +7,20 @@ import { buttonVariants } from "@/components/ui/button"
 const KEY = "emilys-den-motion"
 const EVENT = "emilys-den-motion-change"
 
+/** Motion is opt-in: the wind effect downloads a large model, so it stays off until requested. */
+export function isMotionEnabled(): boolean {
+  return document.documentElement.dataset.motion === "on"
+}
+
 export function AnimationToggle() {
-  const [enabled, setEnabled] = useState(true)
+  const [enabled, setEnabled] = useState(false)
 
   useEffect(() => {
     const saved = window.localStorage.getItem(KEY)
-    const value = saved !== "off"
+    const value = saved === "on"
     setEnabled(value)
     document.documentElement.dataset.motion = value ? "on" : "off"
-    const sync = () => setEnabled(document.documentElement.dataset.motion !== "off")
+    const sync = () => setEnabled(isMotionEnabled())
     window.addEventListener(EVENT, sync)
     return () => window.removeEventListener(EVENT, sync)
   }, [])
@@ -32,11 +37,11 @@ export function AnimationToggle() {
 }
 
 export function ImageMotionButton() {
-  const [enabled, setEnabled] = useState(true)
+  const [enabled, setEnabled] = useState(false)
 
   useEffect(() => {
-    setEnabled(document.documentElement.dataset.motion !== "off")
-    const sync = () => setEnabled(document.documentElement.dataset.motion !== "off")
+    setEnabled(isMotionEnabled())
+    const sync = () => setEnabled(isMotionEnabled())
     window.addEventListener(EVENT, sync)
     return () => window.removeEventListener(EVENT, sync)
   }, [])

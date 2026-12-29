@@ -22,34 +22,35 @@ export async function getImages(
         ? [sql`md5(${images.id}::text)`, desc(images.id)]
         : [desc(images.createdAt), desc(images.id)]
 
-  // Fetch one extra row to detect whether another page exists.
-  try {
-    const rows = await db
-      .select({
-        id: images.id,
-        driveFileId: images.driveFileId,
-        name: images.name,
-        blobUrl: images.blobUrl,
-        contentType: images.contentType,
-        views: images.views,
-        createdAt: images.createdAt,
-        commentCount: sql<number>`count(${comments.id})::int`,
-        likeCount: sql<number>`(select count(*)::int from ${imageReactions} where ${imageReactions.imageId} = ${images.id} and ${imageReactions.direction} = 'like')`,
-        dislikeCount: sql<number>`(select count(*)::int from ${imageReactions} where ${imageReactions.imageId} = ${images.id} and ${imageReactions.direction} = 'dislike')`,
-      })
-      .from(images)
-      .leftJoin(comments, eq(comments.imageId, images.id))
-      .groupBy(images.id)
-      .orderBy(...orderBy)
-      .limit(limit + 1)
-      .offset(offset)
+  // Fetch one extra row to detect whether another page exists. Errors propagate, so a
+  // database outage keeps the last good cached page instead of caching an empty gallery.
+  const rows = await db
+    .select({
+      id: images.id,
+      driveFileId: images.driveFileId,
+      name: images.name,
+      blobUrl: images.blobUrl,
+      contentType: images.contentType,
+      views: images.views,
+      downloads: images.downloads,
+      createdAt: images.createdAt,
+      commentCount: sql<number>`count(${comments.id})::int`,
+      likeCount: sql<number>`(select count(*)::int from ${imageReactions} where ${imageReactions.imageId} = ${images.id} and ${imageReactions.direction} = 'like')`,
+      dislikeCount: sql<number>`(select count(*)::int from ${imageReactions} where ${imageReactions.imageId} = ${images.id} and ${imageReactions.direction} = 'dislike')`,
+    })
+    .from(images)
+    .leftJoin(comments, eq(comments.imageId, images.id))
+    .groupBy(images.id)
+    .orderBy(...orderBy)
+    .limit(limit + 1)
+    .offset(offset)
 
-    const hasMore = rows.length > limit
-    return { images: hasMore ? rows.slice(0, limit) : rows, hasMore }
-  } catch (error) {
-    console.error("[v0] gallery query unavailable:", error instanceof Error ? error.message : String(error))
-    return { images: [], hasMore: false }
-  }
+  const hasMore = rows.length > limit
+  return { images: hasMore ? rows.slice(0, limit) : rows, hasMore }
+}
+
+export async function getImageCount(): Promise<number> {
+  return db.$count(images)
 }
 
 export async function getRandomHeroImage(): Promise<{ blobUrl: string | null } | undefined> {

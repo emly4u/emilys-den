@@ -2,7 +2,6 @@ import { Suspense } from "react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { after } from "next/server"
 import { ArrowLeft, Eye } from "lucide-react"
 import { SiteHeader } from "@/components/site-header"
 import { CopyLink } from "@/components/copy-link"
@@ -12,32 +11,20 @@ import { ImageContextMenu } from "@/components/image-context-menu"
 import { ImageMotionButton, MotionImage } from "@/components/animation-toggle"
 import { WindCanvas } from "@/components/wind-image"
 import { AdsterraBanner } from "@/components/adsterra-banner"
+import { JsonLd } from "@/components/json-ld"
+import { VisitPing } from "@/components/visit-ping"
 import { buttonVariants } from "@/components/ui/button"
-import { incrementView } from "@/app/actions/gallery"
 import { getComments, getImage } from "@/lib/queries"
-import { FULL_IMAGE_WIDTH, getDriveImageUrl } from "@/lib/images"
+import { FULL_IMAGE_WIDTH, getDriveImageUrl, getImageTitle } from "@/lib/images"
+import { CHARACTER_NAME, CHARACTER_SCHEMA, HANDLE, KEYWORDS, SITE_NAME, SITE_URL, X_HANDLE, X_URL } from "@/lib/site"
 
-export const dynamic = "force-dynamic"
+// Cached by the CDN; new comments and votes refresh the page immediately.
+export const revalidate = 86400
 
-// Shared promo tags/handle embedded in every image's metadata for indexing.
-const TAGS = [
-  "emly4u",
-  "emly_kate",
-  "emily_kate",
-  "emily4u",
-  "just_emly4u",
-  "just_emily4u",
-  "justemily4u",
-  "justemly4u",
-  "Emily Kate",
-  "Emly Kate",
-  "Hot Emily Kate",
-  "Cute Emily Kate",
-  "Goth Girl Emily",
-  "AI wife",
-]
-const X_HANDLE = "@just_emly4u"
-const X_URL = "https://x.com/just_emly4u"
+// Render on first visit, never at build time.
+export function generateStaticParams() {
+  return []
+}
 
 export async function generateMetadata({
   params,
@@ -51,28 +38,29 @@ export async function generateMetadata({
   const image = await getImage(imageId)
   if (!image) return { title: "Image not found — Emily's Den" }
 
-  const title = `${image.name} — Emily's Den`
-  const description = `${image.name} · #emly4u #Emily Kate #just_emly4u · ${X_URL}`
-  const url = `https://emly4u.vercel.app/image/${imageId}`
+  const imageTitle = getImageTitle(image)
+  const title = `${imageTitle} | ${HANDLE}`
+  const description = `${imageTitle}. AI-generated art of ${CHARACTER_NAME} (${HANDLE}, emly4u) from ${SITE_NAME}.`
+  const url = `${SITE_URL}/image/${imageId}`
   const previewImage = getDriveImageUrl(image.driveFileId, FULL_IMAGE_WIDTH)
 
   return {
     title,
     description,
-    keywords: [...TAGS, image.name],
+    keywords: [...KEYWORDS, imageTitle],
     alternates: { canonical: url },
     openGraph: {
       type: "article",
       title,
       description,
       url,
-      siteName: "Emily's Den",
-      images: [{ url: previewImage, alt: image.name }],
+      siteName: SITE_NAME,
+      images: [{ url: previewImage, alt: imageTitle }],
     },
     twitter: {
       card: "summary_large_image",
-      site: X_HANDLE,
-      creator: X_HANDLE,
+      site: `@${X_HANDLE}`,
+      creator: `@${X_HANDLE}`,
       title,
       description,
       images: [previewImage],
@@ -91,19 +79,13 @@ export default async function ImagePage({ params }: { params: Promise<{ id: stri
   const image = await getImage(imageId)
   if (!image) notFound()
 
+  const title = getImageTitle(image)
   const imageUrl = getDriveImageUrl(image.driveFileId, FULL_IMAGE_WIDTH)
-
-  // Count this open as a view, after the response is sent so it never blocks render.
-  after(async () => {
-    try {
-      await incrementView(imageId)
-    } catch (err) {
-      console.log("[v0] view increment error:", err instanceof Error ? err.message : String(err))
-    }
-  })
 
   return (
     <div className="min-h-screen">
+      <VisitPing imageId={imageId} />
+      <JsonLd data={{ "@type": "ImageObject", name: title, contentUrl: imageUrl, url: `${SITE_URL}/image/${imageId}`, uploadDate: image.createdAt, creditText: `@${X_HANDLE}`, about: CHARACTER_SCHEMA }} />
       <SiteHeader />
       <div className="flex items-start justify-center gap-4 px-2 md:px-4">
         <aside className="hidden xl:flex flex-col gap-4 pt-10 sticky top-4 self-start shrink-0">
@@ -113,6 +95,7 @@ export default async function ImagePage({ params }: { params: Promise<{ id: stri
         <main className="min-w-0 flex-1 max-w-5xl px-4 py-6 md:px-6 md:py-10">
           <Link
             href="/"
+            prefetch={false}
             className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
@@ -122,22 +105,22 @@ export default async function ImagePage({ params }: { params: Promise<{ id: stri
           <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
             <div className="flex flex-col gap-4">
               <ImageContextMenu
-                imageName={image.name}
+                image={image}
+                imageName={title}
                 imageUrl={imageUrl}
-                downloadUrl={`https://drive.google.com/uc?export=download&id=${image.driveFileId}`}
               >
                 <a
                   href={`https://drive.google.com/file/d/${image.driveFileId}/view`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="group block overflow-hidden rounded-2xl border border-border/60 bg-card"
-                  aria-label={`Open ${image.name} in Google Drive`}
+                  aria-label={`Open ${title} in Google Drive`}
                 >
                   <MotionImage>
                     <div className="relative">
                       <img
                         src={imageUrl}
-                        alt={image.name}
+                        alt={title}
                         referrerPolicy="no-referrer"
                         loading="eager"
                         decoding="async"
@@ -154,17 +137,20 @@ export default async function ImagePage({ params }: { params: Promise<{ id: stri
                   <CopyLink url={`https://emly4u.vercel.app/image/${imageId}`} />
                   <ImageMotionButton />
                   <ImageActions
-                    imageName={image.name}
+                    image={image}
+                    imageName={title}
                     imageUrl={imageUrl}
                     driveUrl={`https://drive.google.com/file/d/${image.driveFileId}/view`}
-                    downloadUrl={`https://drive.google.com/uc?export=download&id=${image.driveFileId}`}
                   />
                 </div>
               </div>
               <div>
                 <h1 className="text-balance font-serif text-2xl font-semibold tracking-tight">
-                  {image.name}
+                  {title}
                 </h1>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  AI-generated art of {CHARACTER_NAME}, also known as {HANDLE} and emly4u. Follow <a href={X_URL} target="_blank" rel="me noopener noreferrer" className="underline underline-offset-4">@{X_HANDLE}</a> on X.
+                </p>
                 <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                   <span>
                     Added {new Date(image.createdAt).toLocaleDateString(undefined, {

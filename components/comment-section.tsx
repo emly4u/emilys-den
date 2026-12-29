@@ -47,6 +47,10 @@ export function CommentSection({
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const formRef = useRef<HTMLFormElement>(null)
+  // Ages are relative to now, so the cached HTML leaves them out.
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => setMounted(true), [])
 
   useEffect(() => {
     setComments(initialComments)
@@ -243,7 +247,7 @@ export function CommentSection({
                     {comment.author || "Anonymous"}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {timeAgo(new Date(comment.createdAt))}
+                    {mounted && timeAgo(new Date(comment.createdAt))}
                   </span>
                 </div>
                 <p className="mt-1 whitespace-pre-wrap text-pretty leading-relaxed text-foreground/90">

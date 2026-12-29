@@ -9,6 +9,7 @@ export const images = pgTable("images", {
   blobUrl: text("blob_url"),
   contentType: text("content_type"),
   views: integer("views").notNull().default(0),
+  downloads: integer("downloads").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 })
 

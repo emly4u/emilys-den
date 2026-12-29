@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef } from "react"
-import { motionEventName } from "@/components/animation-toggle"
+import { isMotionEnabled, motionEventName } from "@/components/animation-toggle"
 import { segmentHairAndClothes } from "@/lib/wind-segmentation"
 import { ANIMATE_SHADER, PRECOMPUTE_SHADER, VERTEX_SHADER } from "@/lib/wind-shaders"
 
@@ -57,7 +57,7 @@ function useProgramWithQuad(gl: WebGLRenderingContext, program: WebGLProgram) {
 /**
  * Overlays a live WebGL wind effect on the image rendered beneath it. A person
  * segmentation pass restricts the motion to hair and clothes; skin and
- * background never move. Hidden when motion is off, WebGL is unavailable, or
+ * background never move. Nothing is downloaded until motion is on. Hidden when motion is off, WebGL is unavailable, or
  * segmentation fails, in which case the underlying <img> shows through untouched.
  */
 export function WindCanvas({ src }: { src: string }) {
@@ -69,14 +69,19 @@ export function WindCanvas({ src }: { src: string }) {
     if (!canvas || !gl) return
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
-    const motionEnabled = () => document.documentElement.dataset.motion !== "off" && !reducedMotion.matches
+    const motionEnabled = () => isMotionEnabled() && !reducedMotion.matches
 
     let frameId = 0
     let animating = false
     let cancelled = false
+    let started = false
     let draw: ((now: number) => void) | null = null
 
     function sync() {
+      if (motionEnabled() && !started) {
+        started = true
+        load()
+      }
       if (!canvas || !draw) return
       canvas.style.visibility = motionEnabled() ? "visible" : "hidden"
       const shouldAnimate = motionEnabled() && !document.hidden
@@ -145,16 +150,19 @@ export function WindCanvas({ src }: { src: string }) {
       sync()
     }
 
-    // A CORS-approved load, so the canvas is never tainted and WebGL can sample it.
-    const image = new Image()
-    image.crossOrigin = "anonymous"
-    image.onload = () => {
-      setup(image).catch(() => {
-        // Without a reliable hair/clothes mask, leave the image still.
-      })
+    function load() {
+      // A CORS-approved load, so the canvas is never tainted and WebGL can sample it.
+      const image = new Image()
+      image.crossOrigin = "anonymous"
+      image.onload = () => {
+        setup(image).catch(() => {
+          // Without a reliable hair/clothes mask, leave the image still.
+        })
+      }
+      image.src = src
     }
-    image.src = src
 
+    sync()
     window.addEventListener(motionEventName, sync)
     document.addEventListener("visibilitychange", sync)
     reducedMotion.addEventListener("change", sync)

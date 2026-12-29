@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import { Fraunces, Nunito } from 'next/font/google'
 import Script from 'next/script'
 import { ThemeProvider } from '@/components/theme-provider'
+import { HOME_DESCRIPTION, HOME_TITLE, KEYWORDS, SITE_NAME, SITE_URL } from '@/lib/site'
 import './globals.css'
 
 const fraunces = Fraunces({
@@ -18,26 +19,10 @@ const nunito = Nunito({
 })
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://emly4u.vercel.app'),
-  title: "Emily's Den — A cozy image gallery",
-  description:
-    "Emily's Den is a warm little corner of the internet for sharing images, getting shareable links, and chatting in the comments.",
-  keywords: [
-    'emly4u',
-    'emly_kate',
-    'emily_kate',
-    'emily4u',
-    'just_emly4u',
-    'just_emily4u',
-    'justemily4u',
-    'justemly4u',
-    'Emily Kate',
-    'Emly Kate',
-    'Hot Emily Kate',
-    'Cute Emily Kate',
-    'Goth Girl Emily',
-    'AI wife',
-  ],
+  metadataBase: new URL(SITE_URL),
+  title: HOME_TITLE,
+  description: HOME_DESCRIPTION,
+  keywords: KEYWORDS,
   generator: 'v0.app',
   robots: {
     index: true,
@@ -55,25 +40,23 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: 'website',
-    url: 'https://emly4u.vercel.app',
-    title: "Emily's Den — A cozy image gallery",
-    description:
-      "Emily's Den is a warm little corner of the internet for sharing images, getting shareable links, and chatting in the comments.",
-    siteName: "Emily's Den",
+    url: SITE_URL,
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
+    siteName: SITE_NAME,
     images: [
       {
         url: '/icon-dark.png',
         width: 512,
         height: 512,
-        alt: "Emily's Den",
+        alt: SITE_NAME,
       },
     ],
   },
   twitter: {
     card: 'summary',
-    title: "Emily's Den — A cozy image gallery",
-    description:
-      "Emily's Den is a warm little corner of the internet for sharing images, getting shareable links, and chatting in the comments.",
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
     images: ['/icon-dark.png'],
   },
   icons: {
